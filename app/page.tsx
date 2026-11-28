@@ -8,13 +8,27 @@ export const dynamic = "force-dynamic";
 export default async function HomePage() {
   const user = await getAuthenticatedUser();
 
-  const courses = await prisma.course.findMany({
-    include: {
-      instructor: { select: { name: true } },
-      _count: { select: { lessons: true, assignments: true, enrollments: true } },
-    },
-    orderBy: { createdAt: "desc" },
-  });
+  let courses: Array<{
+    id: string;
+    title: string;
+    description: string;
+    category: string;
+    thumbnail: string | null;
+    instructor: { name: string };
+    _count: { lessons: number; assignments: number; enrollments: number };
+  }> = [];
+
+  try {
+    courses = await prisma.course.findMany({
+      include: {
+        instructor: { select: { name: true } },
+        _count: { select: { lessons: true, assignments: true, enrollments: true } },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+  } catch (error) {
+    console.error("Failed to fetch courses on homepage:", error);
+  }
 
   return (
     <div className="space-y-16 pb-20">
