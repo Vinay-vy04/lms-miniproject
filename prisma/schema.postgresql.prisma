@@ -1,0 +1,131 @@
+// PostgreSQL Schema for Vercel / Neon / Supabase Deployment (Unit 4 Syllabus)
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id           String        @id @default(cuid())
+  name         String
+  email        String        @unique
+  passwordHash String
+  role         String        @default("STUDENT") // "STUDENT" or "INSTRUCTOR"
+  createdAt    DateTime      @default(now())
+
+  // Relations
+  coursesCreated Course[]    @relation("InstructorCourses")
+  enrollments    Enrollment[]
+  submissions    Submission[]
+  quizAttempts   QuizAttempt[]
+  certificates   Certificate[]
+}
+
+model Course {
+  id           String        @id @default(cuid())
+  title        String
+  description  String
+  category     String
+  thumbnail    String?
+  createdAt    DateTime      @default(now())
+
+  instructorId String
+  instructor   User          @relation("InstructorCourses", fields: [instructorId], references: [id], onDelete: Cascade)
+
+  lessons      Lesson[]
+  assignments  Assignment[]
+  quizzes      Quiz[]
+  enrollments  Enrollment[]
+  certificates Certificate[]
+}
+
+model Lesson {
+  id          String   @id @default(cuid())
+  courseId    String
+  course      Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title       String
+  videoUrl    String?
+  content     String?
+  resourceUrl String?
+  order       Int      @default(1)
+}
+
+model Assignment {
+  id           String       @id @default(cuid())
+  courseId     String
+  course       Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title        String
+  instructions String
+  dueDate      DateTime?
+  maxPoints    Int          @default(100)
+  submissions  Submission[]
+}
+
+model Submission {
+  id           String     @id @default(cuid())
+  assignmentId String
+  assignment   Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  studentId    String
+  student      User       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  fileName     String
+  fileData     String     // Stored as Base64 data URL for zero-config Vercel serverless compatibility
+  fileSize     Int        @default(0)
+  submittedAt  DateTime   @default(now())
+  grade        Int?
+  feedback     String?
+}
+
+model Quiz {
+  id           String         @id @default(cuid())
+  courseId     String
+  course       Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title        String
+  passingScore Int            @default(70)
+  questions    QuizQuestion[]
+  attempts     QuizAttempt[]
+}
+
+model QuizQuestion {
+  id           String   @id @default(cuid())
+  quizId       String
+  quiz         Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  questionText String
+  optionsJson  String
+  correctIndex Int
+}
+
+model QuizAttempt {
+  id          String   @id @default(cuid())
+  quizId      String
+  quiz        Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  studentId   String
+  student     User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  score       Int
+  passed      Boolean
+  attemptedAt DateTime @default(now())
+}
+
+model Enrollment {
+  id         String   @id @default(cuid())
+  studentId  String
+  student    User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  courseId   String
+  course     Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  enrolledAt DateTime @default(now())
+  completed  Boolean  @default(false)
+
+  @@unique([studentId, courseId])
+}
+
+model Certificate {
+  id              String   @id @default(cuid())
+  certificateCode String   @unique
+  studentId       String
+  student         User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  courseId        String
+  course          Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  issuedAt        DateTime @default(now())
+}
